@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mazda Virtual Assistant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      height: 100%;
+    }
+
+    .chat-messages::-webkit-scrollbar {
+      width: 6px;
+    }
+    .chat-messages::-webkit-scrollbar-track {
+      background: #f1f1f1;
+      border-radius: 10px;
+    }
+    .chat-messages::-webkit-scrollbar-thumb {
+      background: #888;
+      border-radius: 10px;
+    }
+    .chat-messages::-webkit-scrollbar-thumb:hover {
+      background: #555;
+    }
+
+    .message table {
+      font-size: 0.72rem;
+      border-collapse: collapse;
+      width: max-content;
+      min-width: 100%;
+    }
+    .message th,
+    .message td {
+      padding: 2px 6px;
+      white-space: nowrap;
+      border: 1px solid #ccc;
+      text-align: left;
+      line-height: 1.2;
+    }
+  </style>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'mazda-header': '#2b2b2b',
+            'mazda-chat-bg': '#F3F4F6',
+            'mazda-user-bubble': '#007AFF',
+            'mazda-user-text': '#FFFFFF',
+            'mazda-bot-bubble': '#FFFFFF',
+            'mazda-bot-text': '#1F2937',
+            'mazda-input-bg': '#FFFFFF',
+            'mazda-send-button': '#111827',
+            'mazda-send-button-text': '#FFFFFF',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+
+<body class="bg-gray-200 min-h-screen w-screen flex flex-col">
+  <div class="flex-grow bg-mazda-chat-bg flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-mazda-header text-white px-3 py-1 flex items-center space-x-2 shadow-md z-10">
+      <h1 class="text-base font-semibold w-full">Virtual Assistant</h1>
+    </header>
+
+    <!-- Chat Messages -->
+    <div class="chat-messages flex-1 overflow-y-auto p-4 space-y-4"></div>
+
+    <!-- Chat Input -->
+    <div class="bg-mazda-input-bg px-2 py-1 border-t border-gray-300 shadow-inner">
+      <div class="flex items-center space-x-2">
+        <input type="text" id="chatInput" placeholder="Type your message..."
+          class="flex-1 p-2 border border-gray-300 rounded focus:ring-1 focus:ring-mazda-send-button outline-none text-sm">
+        <button id="sendButton"
+          class="bg-mazda-send-button text-mazda-send-button-text px-2 py-2 rounded hover:bg-opacity-90 focus:outline-none focus:ring-1 focus:ring-offset-1 rotate-90">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const chatMessages = document.querySelector('.chat-messages');
+    const chatInput = document.getElementById('chatInput');
+    const sendButton = document.getElementById('sendButton');
+
+    function addMessage(text, sender) {
+      const messageDiv = document.createElement('div');
+      messageDiv.classList.add('flex');
+      const content = document.createElement('div');
+      content.classList.add('message', `${sender}-message`, 'rounded-xl', 'px-3', 'py-2', 'w-fit', 'max-w-[80%]', 'shadow');
+
+      if (sender === 'user') {
+        content.classList.add('bg-mazda-user-bubble', 'text-mazda-user-text', 'ml-auto');
+        messageDiv.classList.add('justify-end');
+      } else {
+        content.classList.add('bg-mazda-bot-bubble', 'text-mazda-bot-text');
+      }
+
+      if (text) {
+        const textElem = document.createElement('div');
+        textElem.classList.add('text-sm');
+        const wrapper = document.createElement('div');
+        wrapper.classList.add('overflow-x-auto');
+        wrapper.innerHTML = text;
+        textElem.appendChild(wrapper);
+        content.appendChild(textElem);
+      }
+
+      const time = document.createElement('div');
+      time.classList.add('text-[10px]', 'text-gray-400', 'mt-0', 'pt-0', 'text-right');
+      time.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      content.appendChild(time);
+
+      messageDiv.appendChild(content);
+      chatMessages.appendChild(messageDiv);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    async function getBotResponse(userMessage) {
+      addMessage(userMessage, 'user');
+      const loading = document.createElement('div');
+      loading.classList.add('bot-message', 'text-sm', 'text-gray-400', 'italic');
+      loading.innerHTML = 'Typing...';
+      chatMessages.appendChild(loading);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+
+      try {
+        const res = await fetch('/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: userMessage })
+        });
+        const data = await res.json();
+        console.log("🔍 Raw response from backend:", data);
+        loading.remove();
+        addMessage(data.answer, 'bot');
+      } catch (e) {
+        loading.remove();
+        console.error(e);
+        addMessage("Sorry, I'm having trouble reaching the server.", 'bot');
+      }
+    }
+
+    function sendMessage() {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = '';
+      getBotResponse(text);
+    }
+
+    sendButton.addEventListener('click', sendMessage);
+    chatInput.addEventListener('keypress', e => {
+      if (e.key === 'Enter') sendMessage();
+    });
+  </script>
+</body>
+</html>
